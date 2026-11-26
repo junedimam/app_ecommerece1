@@ -1,6 +1,6 @@
 # FlixStore E-Commerce Platform
 
-A cloud-native, microservices-based e-commerce application built for modern deployment on AWS EKS. The project combines a Next.js storefront with backend services, containerized infrastructure, Kubernetes orchestration, and Terraform-based AWS provisioning.
+A cloud-native, microservices-based e-commerce application built for modern deployment on AWS EKS. The project combines a Next.js storefront with backend services, containerized infrastructure, Kubernetes orchestration, Terraform, monitoring, and CI/CD automation.
 
 ## Overview
 
@@ -139,7 +139,6 @@ Platform: AWS EKS + Terraform + GitHub Actions
 
 ```bash
 # Start supporting services
-
 docker-compose up -d
 
 # Install frontend dependencies
@@ -177,15 +176,21 @@ cd ..
 ./deploy.sh
 ```
 
-## Open the Deployed Application
+## Open the Deployed Application with DNS
 
-After deployment, run this command to print the public application URL, then open the printed URL in any browser:
+To access the application using your own domain or subdomain, first get the public DNS hostname of the ingress load balancer after deployment:
 
 ```bash
-printf 'http://%s\n' "$(kubectl get svc ingress-nginx-controller -n ingress-nginx -o jsonpath='{.status.loadBalancer.ingress[0].hostname}')"
+kubectl get svc ingress-nginx-controller -n ingress-nginx -o jsonpath='{.status.loadBalancer.ingress[0].hostname}'
+echo
 ```
 
-AWS assigns the public load balancer hostname during deployment, so there is no fixed URL to put in the README beforehand. The printed address is the public URL for the application; it will be available once the ingress load balancer is provisioned and the application pods are ready.
+In your DNS provider (for example, an Amazon Route 53 hosted zone), create a record for the hostname you want to use, such as `shop.example.com`:
+
+- **Subdomain:** create a `CNAME` record named `shop` that points to the load balancer hostname returned by the command above.
+- **Apex/root domain** (for example, `example.com`): use your DNS provider's `ALIAS`/`ANAME` record or, in Route 53, an `A` record with **Alias** enabled and select the load balancer as the target. A standard CNAME is not supported at the zone apex.
+
+Allow time for DNS changes to propagate, then open `http://shop.example.com` (replace this with your configured domain). The domain must be registered and managed in a DNS zone that you control. The load balancer hostname is created dynamically by AWS, so it is obtained from the cluster rather than hard-coded in this README. HTTPS requires a TLS certificate and corresponding ingress configuration; DNS alone provides the domain name mapping.
 
 ## Monitoring and Alerts
 
@@ -244,7 +249,7 @@ For CI/CD, configure these secrets in the repository:
 
 ## Repository Summary
 
-FlixStore demonstrates a full-stack, production-oriented microservices architecture with infrastructure automation, monitoring, and deployment workflows. It is suitable for learning cloud-native application development and can be extended with additional business features, security improvements, and advanced deployment automation.
+FlixStore demonstrates a full-stack, production-oriented microservices architecture with infrastructure automation, monitoring, and deployment workflows. It is suitable for learning cloud-native application development and deployment.
 
 ## License
 
