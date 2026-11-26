@@ -177,49 +177,15 @@ cd ..
 ./deploy.sh
 ```
 
-## Accessing the Application
+## Open the Deployed Application
 
-After deployment, inspect the Ingress and public-facing LoadBalancer service:
-
-```bash
-kubectl get ingress -n flixstore -o wide
-kubectl get svc -n flixstore -o wide
-```
-
-To print the Ingress address, if one is configured:
+After deployment, run this command to print the public application URL, then open the printed URL in any browser:
 
 ```bash
-kubectl get ingress -n flixstore -o jsonpath='{.status.loadBalancer.ingress[0].hostname}{.status.loadBalancer.ingress[0].ip}{"\\n"}'
+printf 'http://%s\n' "$(kubectl get svc ingress-nginx-controller -n ingress-nginx -o jsonpath='{.status.loadBalancer.ingress[0].hostname}')"
 ```
 
-To inspect a LoadBalancer service address (replace `SERVICE_NAME` with the actual service name):
-
-```bash
-kubectl get svc SERVICE_NAME -n flixstore -o jsonpath='{.status.loadBalancer.ingress[0].hostname}{.status.loadBalancer.ingress[0].ip}{"\\n"}'
-```
-
-The returned value may be a public IP address or a DNS hostname. On AWS EKS, a LoadBalancer commonly returns an AWS load balancer hostname rather than a fixed public IP. Do not copy a temporary IP from DNS lookup of that hostname: AWS may change it. For a stable endpoint, use the load balancer hostname with a DNS alias/CNAME, or configure a static address solution such as an AWS Elastic IP with a supported load balancer setup.
-
-### Connect a domain name to the application
-
-1. Make sure the Ingress routes your chosen hostname to the frontend service (typically service `frontend`, port `3000`).
-2. Get the public Ingress/load balancer hostname using the commands above.
-3. Add a DNS record at your DNS provider:
-   - **Route 53:** create an `A` record with **Alias** enabled and select the load balancer as the target.
-   - **Other DNS providers:** create a `CNAME` for a subdomain such as `shop.example.com` pointing to the AWS load balancer hostname. A CNAME generally cannot be used at the zone apex (for example, `example.com`); use your provider's ALIAS/ANAME or flattening option there.
-4. Configure the Ingress host to match the DNS name. For example, use `shop.example.com` for both the Ingress rule and DNS record.
-5. Allow DNS propagation, then visit `http://shop.example.com`. Configure TLS/HTTPS on the Ingress before using `https://`.
-
-DNS example (replace the hostname with the value reported by Kubernetes):
-
-```text
-Record type: CNAME
-Name:        shop
-Target:      <AWS load balancer hostname>
-TTL:         300
-```
-
-A DNS record does not create or reserve a public IP. If your Ingress reports an IP address, you can create an `A` record pointing to that IP, but verify that the address is static and remains assigned to the load balancer. Otherwise, use the AWS load balancer DNS name with an alias/CNAME record.
+AWS assigns the public load balancer hostname during deployment, so there is no fixed URL to put in the README beforehand. The printed address is the public URL for the application; it will be available once the ingress load balancer is provisioned and the application pods are ready.
 
 ## Monitoring and Alerts
 
