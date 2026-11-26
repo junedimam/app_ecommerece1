@@ -1,6 +1,6 @@
 # FlixStore E-Commerce Platform
 
-A cloud-native, microservices-based e-commerce application built for modern deployment on AWS EKS. The project combines a Next.js storefront with backend services, containerized infrastructure, Kubernetes manifests, and monitoring tools for production-ready delivery.
+A cloud-native, microservices-based e-commerce application built for modern deployment on AWS EKS. The project combines a Next.js storefront with backend services, containerized infrastructure, Kubernetes orchestration, and Terraform-based AWS provisioning.
 
 ## Overview
 
@@ -179,17 +179,47 @@ cd ..
 
 ## Accessing the Application
 
-After deployment, fetch the public ingress or load balancer URL:
+After deployment, inspect the Ingress and public-facing LoadBalancer service:
 
 ```bash
-kubectl get ingress -n flixstore
+kubectl get ingress -n flixstore -o wide
+kubectl get svc -n flixstore -o wide
 ```
 
-Or:
+To print the Ingress address, if one is configured:
 
 ```bash
-kubectl get svc -n flixstore | grep LoadBalancer
+kubectl get ingress -n flixstore -o jsonpath='{.status.loadBalancer.ingress[0].hostname}{.status.loadBalancer.ingress[0].ip}{"\\n"}'
 ```
+
+To inspect a LoadBalancer service address (replace `SERVICE_NAME` with the actual service name):
+
+```bash
+kubectl get svc SERVICE_NAME -n flixstore -o jsonpath='{.status.loadBalancer.ingress[0].hostname}{.status.loadBalancer.ingress[0].ip}{"\\n"}'
+```
+
+The returned value may be a public IP address or a DNS hostname. On AWS EKS, a LoadBalancer commonly returns an AWS load balancer hostname rather than a fixed public IP. Do not copy a temporary IP from DNS lookup of that hostname: AWS may change it. For a stable endpoint, use the load balancer hostname with a DNS alias/CNAME, or configure a static address solution such as an AWS Elastic IP with a supported load balancer setup.
+
+### Connect a domain name to the application
+
+1. Make sure the Ingress routes your chosen hostname to the frontend service (typically service `frontend`, port `3000`).
+2. Get the public Ingress/load balancer hostname using the commands above.
+3. Add a DNS record at your DNS provider:
+   - **Route 53:** create an `A` record with **Alias** enabled and select the load balancer as the target.
+   - **Other DNS providers:** create a `CNAME` for a subdomain such as `shop.example.com` pointing to the AWS load balancer hostname. A CNAME generally cannot be used at the zone apex (for example, `example.com`); use your provider's ALIAS/ANAME or flattening option there.
+4. Configure the Ingress host to match the DNS name. For example, use `shop.example.com` for both the Ingress rule and DNS record.
+5. Allow DNS propagation, then visit `http://shop.example.com`. Configure TLS/HTTPS on the Ingress before using `https://`.
+
+DNS example (replace the hostname with the value reported by Kubernetes):
+
+```text
+Record type: CNAME
+Name:        shop
+Target:      <AWS load balancer hostname>
+TTL:         300
+```
+
+A DNS record does not create or reserve a public IP. If your Ingress reports an IP address, you can create an `A` record pointing to that IP, but verify that the address is static and remains assigned to the load balancer. Otherwise, use the AWS load balancer DNS name with an alias/CNAME record.
 
 ## Monitoring and Alerts
 
@@ -248,7 +278,7 @@ For CI/CD, configure these secrets in the repository:
 
 ## Repository Summary
 
-FlixStore demonstrates a full-stack, production-oriented microservices architecture with infrastructure automation, monitoring, and deployment workflows. It is suitable for learning cloud-native application design, Kubernetes orchestration, and automated delivery pipelines.
+FlixStore demonstrates a full-stack, production-oriented microservices architecture with infrastructure automation, monitoring, and deployment workflows. It is suitable for learning cloud-native application development and can be extended with additional business features, security improvements, and advanced deployment automation.
 
 ## License
 
